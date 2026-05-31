@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>C&A CONTROL</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+        input, select { -webkit-appearance: none; appearance: none; }
+
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #E5E7EB; border-radius: 10px; }
+
+        @keyframes fadeIn  { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+        @keyframes modalIn { from { opacity:0; transform:scale(.96) translateY(8px); } to { opacity:1; transform:scale(1) translateY(0); } }
+
+        .fade-in  { animation: fadeIn  .25s ease both; }
+        .modal-in { animation: modalIn .2s  ease both; }
+
+        #toast { transition: opacity .3s ease, transform .3s ease; }
+        #toast.hide { opacity:0; transform:translateX(120%); }
+
+        /* Ações da linha visíveis só no hover */
+        .tx-row .row-actions { opacity:0; transition:opacity .15s; }
+        .tx-row:hover .row-actions { opacity:1; }
+        .tx-row:hover { background:#FAFAFA; }
+
+        input:focus, select:focus {
+            outline:none;
+            border-color:#6B7280;
+            box-shadow:0 0 0 3px rgba(107,114,128,.1);
+        }
+
+        /* Toggle de tipo */
+        .type-btn { transition: background .15s, color .15s, box-shadow .15s; }
+        .type-btn.active-saida   { background:white; color:#1F2937; box-shadow:0 1px 4px rgba(0,0,0,.10); }
+        .type-btn.active-entrada { background:white; color:#059669; box-shadow:0 1px 4px rgba(0,0,0,.10); }
+        .type-btn.inactive       { color:#9CA3AF; }
+
+        /* Saldo — estados de cor do card inteiro */
+        #saldoCard.positive { background:#F0FDF4; border-color:#BBF7D0; }
+        #saldoCard.negative { background:#FFF1F2; border-color:#FECDD3; }
+        #saldoCard.zero     { background:white;   border-color:#F3F4F6; }
+        #cardSaldo.positive { color:#059669; }
+        #cardSaldo.negative { color:#E11D48; }
+        #cardSaldo.zero     { color:#1F2937; }
+    </style>
+</head>
+<body class="bg-[#F9FAFB] text-[#1F2937] min-h-screen antialiased">
+
+<!-- TOAST -->
+<div id="toast" class="hide fixed top-5 right-5 z-[100] flex items-center gap-3
+     bg-white border border-gray-100 shadow-lg rounded-xl px-4 py-3 max-w-xs">
+    <span id="toastIcon" class="text-base flex-shrink-0"></span>
+    <span id="toastMsg" class="text-sm text-gray-700"></span>
+</div>
+
+<!-- ─── HEADER ─── -->
+<header class="bg-white border-b border-gray-100 sticky top-0 z-20">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+
+        <!-- Logotipo -->
+        <div class="flex items-center gap-3 flex-shrink-0">
+            <div class="w-9 h-9 rounded-xl bg-gray-900 flex items-center justify-center">
+                <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/>
+                </svg>
+            </div>
+            <div class="leading-none">
+                <span class="text-base font-black tracking-tight text-gray-900">C&amp;A</span>
+                <span class="text-base font-light tracking-widest text-gray-400 ml-1">CONTROL</span>
+            </div>
+        </div>
+
+        <!-- Navegador de mês -->
+        <div class="flex items-center gap-1 bg-gray-50 rounded-xl p-1 border border-gray-100">
+            <button id="btnPrevMonth" class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-white transition-all">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                </svg>
+            </button>
+            <span id="lblMonthYear" class="text-sm font-medium text-gray-700 px-2 min-w-[130px] text-center select-none"></span>
+            <button id="btnNextMonth" class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-white transition-all">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Botão mobile -->
+        <button id="btnOpenForm"
+                class="sm:hidden flex items-center gap-1.5 bg-gray-900 text-white text-xs font-medium px-3 py-2 rounded-xl hover:bg-gray-700 transition-colors flex-shrink-0">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
+            </svg>
+            Novo
+        </button>
+    </div>
+</header>
+
+<!-- ─── MAIN ─── -->
+<main class="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+
+    <!-- CARDS 4 colunas -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+
+        <!-- Entradas -->
+        <div class="bg-white rounded-2xl border border-gray-100 p-5 fade-in">
+            <p class="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-2 flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 flex-shrink-0"></span>
+                Total Entradas
+            </p>
+            <p id="cardEntradas" class="text-xl sm:text-2xl font-bold text-emerald-600 tabular-nums">R$ 0,00</p>
+        </div>
+
+        <!-- Saídas -->
+        <div class="bg-white rounded-2xl border border-gray-100 p-5 fade-in" style="animation-delay:.05s">
+            <p class="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-2 flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-rose-400 flex-shrink-0"></span>
+                Total Saídas
+            </p>
+            <p id="cardSaidas" class="text-xl sm:text-2xl font-bold text-gray-900 tabular-nums">R$ 0,00</p>
+        </div>
+
+        <!-- Saldo -->
+        <div id="saldoCard" class="zero rounded-2xl border p-5 fade-in" style="animation-delay:.1s">
+            <p class="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-2">Saldo do Mês</p>
+            <p id="cardSaldo" class="zero text-xl sm:text-2xl font-bold tabular-nums">R$ 0,00</p>
+        </div>
+
+        <!-- Transações -->
+        <div class="bg-white rounded-2xl border border-gray-100 p-5 fade-in" style="animation-delay:.15s">
+            <p class="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-2">Transações</p>
+            <p id="cardCount" class="text-xl sm:text-2xl font-bold text-gray-900 tabular-nums">0</p>
+            <p id="cardTopCat" class="text-xs text-gray-400 mt-1 truncate"></p>
+        </div>
+    </div>
+
+    <!-- GRÁFICO + FORMULÁRIO -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        <!-- Gráfico de rosca — Saídas por categoria -->
+        <div class="bg-white rounded-2xl border border-gray-100 p-6 fade-in" style="animation-delay:.2s">
+            <div class="flex items-start justify-between mb-5">
+                <div>
+                    <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-widest">Saídas por Categoria</h2>
+                    <p id="chartSubtitle" class="text-xs text-gray-300 mt-0.5 hidden">Maior gasto: <span id="chartTopCat"></span></p>
+                </div>
+            </div>
+
+            <!-- Vazio -->
+            <div id="chartEmpty" class="flex flex-col items-center justify-center py-12 text-gray-200">
+                <svg class="w-12 h-12 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                          d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                          d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/>
+                </svg>
+                <p class="text-sm text-gray-300">Nenhuma saída registrada</p>
+            </div>
+
+            <!-- Gráfico -->
+            <div id="chartWrapper" class="hidden">
+                <div class="flex justify-center mb-4">
+                    <div class="relative w-44 h-44">
+                        <canvas id="donutChart"></canvas>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                            <p class="text-[10px] text-gray-400 font-medium">SAÍDAS</p>
+                            <p id="chartCenterTotal" class="text-sm font-bold text-gray-800 tabular-nums"></p>
+                        </div>
+                    </div>
+                </div>
+                <div id="chartLegend" class="space-y-1.5 mt-2"></div>
+            </div>
+        </div>
+
+        <!-- Formulário -->
+        <div id="formPanel" class="bg-white rounded-2xl border border-gray-100 p-6 fade-in" style="animation-delay:.25s">
+
+            <!-- Toggle SAÍDA / ENTRADA -->
+            <div class="flex gap-1 bg-gray-100 rounded-xl p-1 mb-5">
+                <button type="button" id="typeSaida" data-type="saída"
+                        class="type-btn active-saida flex-1 py-2 rounded-lg text-sm font-semibold">
+                    Saída
+                </button>
+                <button type="button" id="typeEntrada" data-type="entrada"
+                        class="type-btn inactive flex-1 py-2 rounded-lg text-sm font-semibold">
+                    Entrada
+                </button>
+            </div>
+
+            <!-- Cabeçalho -->
+            <div class="flex items-center justify-between mb-4">
+                <h2 id="formTitle" class="text-xs font-semibold text-gray-400 uppercase tracking-widest">Nova Saída</h2>
+                <button id="btnCancelEdit"
+                        class="hidden text-xs text-gray-400 hover:text-gray-700 underline underline-offset-2 transition-colors">
+                    Cancelar edição
+                </button>
+            </div>
+
+            <form id="txForm" class="space-y-3" novalidate>
+                <input type="hidden" id="editId">
+                <input type="hidden" id="editType">
+
+                <!-- Nome -->
+                <div>
+                    <label class="block text-xs font-medium text-gray-400 mb-1.5">Descrição</label>
+                    <input type="text" id="inpName" placeholder="Ex: Supermercado / Salário" autocomplete="off"
+                           class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-800
+                                  placeholder-gray-300 transition-all">
+                </div>
+
+                <!-- Valor + Data -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-gray-400 mb-1.5">Valor (R$)</label>
+                        <input type="number" id="inpAmount" placeholder="0,00" min="0.01" step="0.01" autocomplete="off"
+                               class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-800
+                                      placeholder-gray-300 transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-400 mb-1.5">Data</label>
+                        <input type="date" id="inpDate"
+                               class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-800 transition-all">
+                    </div>
+                </div>
+
+                <!-- Categoria -->
+                <div>
+                    <label class="block text-xs font-medium text-gray-400 mb-1.5">Categoria</label>
+                    <select id="inpCategory"
+                            class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-800 transition-all cursor-pointer">
+                        <option value="">Selecione uma categoria</option>
+                    </select>
+                </div>
+
+                <!-- Submit -->
+                <button type="submit" id="btnSubmit"
+                        class="w-full py-2.5 rounded-xl bg-gray-900 text-white text-sm font-semibold
+                               hover:opacity-90 active:scale-[0.98] transition-all mt-1">
+                    Registrar Saída
+                </button>
+            </form>
+
+            <!-- Gerenciar categorias -->
+            <div class="mt-5 pt-5 border-t border-gray-50">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-widest">Categorias</h3>
+                    <div class="flex gap-1">
+                        <button id="catTabSaida"
+                                class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-gray-900 text-white transition-colors">
+                            Saída
+                        </button>
+                        <button id="catTabEntrada"
+                                class="px-2.5 py-1 rounded-lg text-xs font-semibold text-gray-400 hover:text-gray-600 transition-colors">
+                            Entrada
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex gap-2 mb-3">
+                    <input type="text" id="inpNewCategory" placeholder="Nova categoria..."
+                           class="flex-1 px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-800
+                                  placeholder-gray-300 transition-all">
+                    <button id="btnAddCategory"
+                            class="px-3.5 py-2 rounded-xl bg-gray-100 border border-gray-200 text-sm font-medium text-gray-600
+                                   hover:bg-gray-200 transition-colors flex-shrink-0">
+                        + Adicionar
+                    </button>
+                </div>
+
+                <div id="categoryTags" class="flex flex-wrap gap-1.5 min-h-[28px]"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TABELA DE LANÇAMENTOS -->
+    <div class="bg-white rounded-2xl border border-gray-100 fade-in" style="animation-delay:.3s">
+        <div class="px-6 py-4 border-b border-gray-50 flex items-center justify-between">
+            <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-widest">Lançamentos do Mês</h2>
+            <span id="lblTxCount" class="text-xs text-gray-300 font-medium">0 itens</span>
+        </div>
+
+        <!-- Vazio -->
+        <div id="tableEmpty" class="flex flex-col items-center justify-center py-16 text-gray-200">
+            <svg class="w-10 h-10 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                      d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+            </svg>
+            <p class="text-sm text-gray-300">Nenhum lançamento neste mês</p>
+        </div>
+
+        <!-- Tabela -->
+        <div id="tableWrapper" class="hidden overflow-x-auto">
+            <table class="w-full">
+                <thead>
+                    <tr class="border-b border-gray-50">
+                        <th class="text-left text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-6 py-3 w-20">Tipo</th>
+                        <th class="text-left text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-4 py-3">Descrição</th>
+                        <th class="text-left text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-4 py-3">Categoria</th>
+                        <th class="text-left text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-4 py-3">Data</th>
+                        <th class="text-right text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-4 py-3">Valor</th>
+                        <th class="text-right text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-6 py-3">Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody"></tbody>
+                <tfoot>
+                    <tr class="border-t border-gray-100 bg-gray-50/50">
+                        <td class="px-6 py-3 text-xs font-semibold text-gray-500" colspan="4">Saldo do período</td>
+                        <td id="tableBalance" class="px-4 py-3 text-sm font-bold text-right tabular-nums"></td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+</main>
+
+<!-- MODAL DE EXCLUSÃO -->
+<div id="deleteModal"
+     class="hidden fixed inset-0 bg-gray-900/40 backdrop-blur-[2px] flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl modal-in">
+        <div class="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center mb-4">
+            <svg class="w-5 h-5 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+            </svg>
+        </div>
+        <h3 class="text-base font-semibold text-gray-900 mb-1">Excluir este lançamento?</h3>
+        <p class="text-sm text-gray-400 mb-6 leading-relaxed">Esta ação não pode ser desfeita. O registro será removido permanentemente.</p>
+        <div class="flex gap-3">
+            <button id="btnCancelDelete"
+                    class="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors">
+                Cancelar
+            </button>
+            <button id="btnConfirmDelete"
+                    class="flex-1 py-2.5 rounded-xl bg-red-500 text-white text-sm font-semibold hover:bg-red-600 active:scale-[0.98] transition-all">
+                Sim, excluir
+            </button>
+        </div>
+    </div>
+</div>
+
+
+<!-- ─── JAVASCRIPT ─── -->
+<script>
+// ══════════════════════════════════════════════════
+// CONSTANTES
+// ══════════════════════════════════════════════════
+
+const MONTH_NAMES = [
+    'Janeiro','Fevereiro','Março','Abril','Maio','Junho',
+    'Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'
+];
+
+// Paleta pastel — índice estável por categoria
+const PALETTE = [
+    '#93C5FD','#86EFAC','#FCA5A5','#FCD34D','#C4B5FD',
+    '#F9A8D4','#67E8F9','#A5B4FC','#6EE7B7','#FDBA74',
+    '#A3E635','#E879F9','#FB923C','#4ADE80','#38BDF8',
+];
+
+const DEFAULT_EXPENSE_CATS = ['Alimentação','Moradia','Transporte','Saúde','Lazer','Educação','Outros'];
+const DEFAULT_INCOME_CATS  = ['Salário','Freelance','Investimentos','Rendimentos','Outros'];
+
+// ══════════════════════════════════════════════════
+// ESTADO
+// ══════════════════════════════════════════════════
+
+const today = new Date();
+
+let app = {
+    month:            today.getMonth() + 1,
+    year:             today.getFullYear(),
+    transactions:     [],   // { id, name, amount, date, category, type: 'entrada'|'saída' }
+    expenseCategories: [],
+    incomeCategories:  [],
+    formType:         'saída',   // tipo ativo no formulário
+    catTab:           'saída',   // aba ativa no gerenciador de categorias
+    deleteId:         null,
+    chart:            null,
+};
+
+// ══════════════════════════════════════════════════
+// LOCALSTORAGE
+// ══════════════════════════════════════════════════
+
+function load() {
+    // Migra dados antigos (gc_expenses) para o novo formato (gc_transactions)
+    const rawOld = localStorage.getItem('gc_expenses');
+    const rawNew = localStorage.getItem('gc_transactions');
+
+    if (rawNew) {
+        app.transactions = JSON.parse(rawNew);
+    } else if (rawOld) {
+        const old = JSON.parse(rawOld);
+        app.transactions = old.map(e => ({ ...e, type: e.type || 'saída' }));
+        localStorage.setItem('gc_transactions', JSON.stringify(app.transactions));
+        localStorage.removeItem('gc_expenses');
+    }
+
+    const rawExpCat = localStorage.getItem('gc_expense_categories');
+    const rawIncCat = localStorage.getItem('gc_income_categories');
+    app.expenseCategories = rawExpCat ? JSON.parse(rawExpCat) : [...DEFAULT_EXPENSE_CATS];
+    app.incomeCategories  = rawIncCat ? JSON.parse(rawIncCat) : [...DEFAULT_INCOME_CATS];
+}
+
+function save() {
+    localStorage.setItem('gc_transactions',        JSON.stringify(app.transactions));
+    localStorage.setItem('gc_expense_categories',  JSON.stringify(app.expenseCategories));
+    localStorage.setItem('gc_income_categories',   JSON.stringify(app.incomeCategories));
+}
+
+// ══════════════════════════════════════════════════
+// UTILITÁRIOS
+// ══════════════════════════════════════════════════
+
+function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+function filteredTx() {
+    return app.transactions.filter(t => {
+        const d = new Date(t.date + 'T12:00:00');
+        return d.getMonth() + 1 === app.month && d.getFullYear() === app.year;
+    });
+}
+
+function brl(v) {
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
+}
+
+function fmtDate(s) {
+    const [y, m, d] = s.split('-');
+    return `${d}/${m}/${y}`;
+}
+
+function todayStr() {
+    return today.toISOString().split('T')[0];
+}
+
+function catTotals(list) {
+    const map = {};
+    list.forEach(t => { map[t.category] = (map[t.category] || 0) + parseFloat(t.amount); });
+    return map;
+}
+
+/** Mapa estável categoria → cor (indexado pela lista de cadastro) */
+function colorMap(categories) {
+    const map = {};
+    categories.forEach((c, i) => { map[c] = PALETTE[i % PALETTE.length]; });
+    return map;
+}
+
+// ══════════════════════════════════════════════════
+// TOAST
+// ══════════════════════════════════════════════════
+
+let toastTimer = null;
+function toast(msg, type = 'success') {
+    const icons = { success: '✓', error: '✕', info: 'ℹ' };
+    document.getElementById('toastIcon').textContent = icons[type] || '✓';
+    document.getElementById('toastMsg').textContent  = msg;
+    document.getElementById('toast').classList.remove('hide');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => document.getElementById('toast').classList.add('hide'), 2800);
+}
+
+// ══════════════════════════════════════════════════
+// RENDER — HEADER
+// ══════════════════════════════════════════════════
+
+function renderHeader() {
+    document.getElementById('lblMonthYear').textContent =
+        `${MONTH_NAMES[app.month - 1]} ${app.year}`;
+}
+
+// ══════════════════════════════════════════════════
+// RENDER — CARDS
+// ══════════════════════════════════════════════════
+
+function renderCards() {
+    const all      = filteredTx();
+    const entradas = all.filter(t => t.type === 'entrada');
+    const saidas   = all.filter(t => t.type === 'saída');
+
+    const totE = entradas.reduce((s, t) => s + parseFloat(t.amount), 0);
+    const totS = saidas.reduce((s, t)   => s + parseFloat(t.amount), 0);
+    const saldo = totE - totS;
+
+    document.getElementById('cardEntradas').textContent = brl(totE);
+    document.getElementById('cardSaidas').textContent   = brl(totS);
+    document.getElementById('cardCount').textContent    = all.length;
+
+    // Saldo com cor dinâmica
+    const saldoCard = document.getElementById('saldoCard');
+    const saldoEl   = document.getElementById('cardSaldo');
+    const cls = saldo > 0 ? 'positive' : saldo < 0 ? 'negative' : 'zero';
+    const prefix = saldo > 0 ? '+' : '';
+
+    saldoCard.className = `${cls} rounded-2xl border p-5 fade-in`;
+    saldoEl.className   = `${cls} text-xl sm:text-2xl font-bold tabular-nums`;
+    saldoEl.textContent = prefix + brl(saldo);
+
+    // Categoria mais cara das saídas
+    const cats   = catTotals(saidas);
+    let topCat = '', topVal = 0;
+    Object.entries(cats).forEach(([c, v]) => { if (v > topVal) { topVal = v; topCat = c; } });
+    document.getElementById('cardTopCat').textContent = topCat ? `Maior gasto: ${topCat}` : '';
+}
+
+// ══════════════════════════════════════════════════
+// RENDER — GRÁFICO (somente saídas)
+// ══════════════════════════════════════════════════
+
+function renderChart() {
+    const saidas  = filteredTx().filter(t => t.type === 'saída');
+    const cats    = catTotals(saidas);
+    const labels  = Object.keys(cats);
+    const values  = Object.values(cats);
+    const cmap    = colorMap(app.expenseCategories);
+    const colors  = labels.map(l => cmap[l] || '#D1D5DB');
+    const total   = values.reduce((s, v) => s + v, 0);
+
+    const empty   = document.getElementById('chartEmpty');
+    const wrapper = document.getElementById('chartWrapper');
+    const subtitle = document.getElementById('chartSubtitle');
+    const topCatEl = document.getElementById('chartTopCat');
+
+    if (labels.length === 0) {
+        empty.classList.remove('hidden');
+        wrapper.classList.add('hidden');
+        subtitle.classList.add('hidden');
+        if (app.chart) { app.chart.destroy(); app.chart = null; }
+        return;
+    }
+
+    empty.classList.add('hidden');
+    wrapper.classList.remove('hidden');
+    document.getElementById('chartCenterTotal').textContent = brl(total);
+
+    // Maior categoria
+    let topCat = '', topVal = 0;
+    labels.forEach((l, i) => { if (values[i] > topVal) { topVal = values[i]; topCat = l; } });
+    topCatEl.textContent = topCat;
+    subtitle.classList.remove('hidden');
+
+    if (app.chart) app.chart.destroy();
+
+    app.chart = new Chart(document.getElementById('donutChart'), {
+        type: 'doughnut',
+        data: {
+            labels,
+            datasets: [{
+                data: values,
+                backgroundColor: colors,
+                hoverBackgroundColor: colors.map(c => c + 'CC'),
+                borderWidth: 0,
+                hoverOffset: 6,
+            }]
+        },
+        options: {
+            responsive: true,
+            cutout: '72%',
+            animation: { animateScale: true, duration: 500 },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: '#1F2937',
+                    padding: 10,
+                    cornerRadius: 8,
+                    callbacks: {
+                        label: ctx => {
+                            const pct = total > 0 ? ((ctx.parsed / total) * 100).toFixed(1) : '0.0';
+                            return `  ${brl(ctx.parsed)} — ${pct}%`;
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    // Legenda customizada
+    document.getElementById('chartLegend').innerHTML = labels.map((cat, i) => {
+        const pct = total > 0 ? ((values[i] / total) * 100).toFixed(1) : '0.0';
+        return `
+            <div class="flex items-center justify-between py-0.5">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background:${colors[i]}"></span>
+                    <span class="text-xs text-gray-600 truncate">${cat}</span>
+                </div>
+                <div class="flex items-center gap-3 ml-2 flex-shrink-0">
+                    <span class="text-[10px] text-gray-400 w-8 text-right">${pct}%</span>
+                    <span class="text-xs font-semibold text-gray-700 tabular-nums w-24 text-right">${brl(values[i])}</span>
+                </div>
+            </div>`;
+    }).join('');
+}
+
+// ══════════════════════════════════════════════════
+// RENDER — DROPDOWN DE CATEGORIAS (no formulário)
+// ══════════════════════════════════════════════════
+
+function renderCategoryDropdown(preserveValue = '') {
+    const sel  = document.getElementById('inpCategory');
+    const prev = preserveValue || sel.value;
+    const list = app.formType === 'saída' ? app.expenseCategories : app.incomeCategories;
+
+    sel.innerHTML = '<option value="">Selecione uma categoria</option>' +
+        list.map(c => `<option value="${c}" ${c === prev ? 'selected' : ''}>${c}</option>`).join('');
+}
+
+// ══════════════════════════════════════════════════
+// RENDER — TAGS DE CATEGORIAS (gerenciador)
+// ══════════════════════════════════════════════════
+
+function renderCategoryTags() {
+    const isSaida = app.catTab === 'saída';
+    const list    = isSaida ? app.expenseCategories : app.incomeCategories;
+    const cmap    = colorMap(list);
+    const container = document.getElementById('categoryTags');
+
+    // Tabs ativas
+    const saida   = document.getElementById('catTabSaida');
+    const entrada = document.getElementById('catTabEntrada');
+    if (isSaida) {
+        saida.className   = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-gray-900 text-white transition-colors';
+        entrada.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold text-gray-400 hover:text-gray-600 transition-colors';
+    } else {
+        saida.className   = 'px-2.5 py-1 rounded-lg text-xs font-semibold text-gray-400 hover:text-gray-600 transition-colors';
+        entrada.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-600 text-white transition-colors';
+    }
+
+    if (list.length === 0) {
+        container.innerHTML = '<span class="text-xs text-gray-300 italic">Nenhuma categoria cadastrada</span>';
+        return;
+    }
+
+    container.innerHTML = list.map(cat => `
+        <span class="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg
+                     border border-gray-100 bg-gray-50 text-xs text-gray-500">
+            <span class="w-1.5 h-1.5 rounded-full flex-shrink-0" style="background:${cmap[cat]}"></span>
+            ${cat}
+            <button onclick="deleteCategory('${cat.replace(/'/g, "\\'")}')"
+                    class="ml-0.5 text-gray-300 hover:text-red-400 transition-colors p-0.5 rounded">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+        </span>`).join('');
+}
+
+// ══════════════════════════════════════════════════
+// RENDER — TABELA
+// ══════════════════════════════════════════════════
+
+function renderTable() {
+    const all       = filteredTx();
+    const wrapper   = document.getElementById('tableWrapper');
+    const empty     = document.getElementById('tableEmpty');
+    const count     = document.getElementById('lblTxCount');
+    const tbody     = document.getElementById('tableBody');
+    const balCell   = document.getElementById('tableBalance');
+    const cmap      = { ...colorMap(app.expenseCategories), ...colorMap(app.incomeCategories) };
+
+    count.textContent = `${all.length} ${all.length === 1 ? 'item' : 'itens'}`;
+
+    if (all.length === 0) {
+        wrapper.classList.add('hidden');
+        empty.classList.remove('hidden');
+        return;
+    }
+
+    wrapper.classList.remove('hidden');
+    empty.classList.add('hidden');
+
+    // Ordena por data, mais recente primeiro
+    const sorted = [...all].sort((a, b) => new Date(b.date) - new Date(a.date));
+
+    // Saldo no rodapé
+    const totE   = all.filter(t => t.type === 'entrada').reduce((s, t) => s + parseFloat(t.amount), 0);
+    const totS   = all.filter(t => t.type === 'saída').reduce((s, t)   => s + parseFloat(t.amount), 0);
+    const saldo  = totE - totS;
+    const balPfx = saldo >= 0 ? '+' : '';
+    balCell.textContent  = balPfx + brl(saldo);
+    balCell.className    = `px-4 py-3 text-sm font-bold text-right tabular-nums
+        ${saldo > 0 ? 'text-emerald-600' : saldo < 0 ? 'text-rose-500' : 'text-gray-700'}`;
+
+    tbody.innerHTML = sorted.map(t => {
+        const isEntrada = t.type === 'entrada';
+        const badge     = isEntrada
+            ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded-lg uppercase tracking-wide">
+                   <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 10l7-7m0 0l7 7m-7-7v18"/>
+                   </svg>Entrada</span>`
+            : `<span class="inline-flex items-center gap-1 text-[10px] font-bold text-rose-500 bg-rose-50 border border-rose-100 px-2 py-0.5 rounded-lg uppercase tracking-wide">
+                   <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 14l-7 7m0 0l-7-7m7 7V3"/>
+                   </svg>Saída</span>`;
+
+        const valueClass = isEntrada ? 'text-emerald-600 font-semibold' : 'text-gray-800 font-semibold';
+        const valueText  = isEntrada ? `+${brl(t.amount)}` : brl(t.amount);
+
+        return `
+            <tr class="tx-row border-b border-gray-50 transition-colors">
+                <td class="px-6 py-3">${badge}</td>
+                <td class="px-4 py-3 text-sm text-gray-700 max-w-[160px]">
+                    <span class="block truncate" title="${t.name}">${t.name}</span>
+                </td>
+                <td class="px-4 py-3">
+                    <span class="inline-flex items-center gap-1.5 text-xs text-gray-500">
+                        <span class="w-1.5 h-1.5 rounded-full flex-shrink-0"
+                              style="background:${cmap[t.category] || '#D1D5DB'}"></span>
+                        ${t.category}
+                    </span>
+                </td>
+                <td class="px-4 py-3 text-sm text-gray-400 whitespace-nowrap">${fmtDate(t.date)}</td>
+                <td class="px-4 py-3 text-sm text-right tabular-nums whitespace-nowrap ${valueClass}">${valueText}</td>
+                <td class="px-6 py-3 text-right whitespace-nowrap">
+                    <div class="row-actions inline-flex items-center gap-3">
+                        <button onclick="startEdit('${t.id}')"
+                                class="text-xs text-gray-400 hover:text-gray-700 font-medium transition-colors">
+                            Editar
+                        </button>
+                        <button onclick="showDeleteModal('${t.id}')"
+                                class="text-xs text-gray-400 hover:text-red-400 font-medium transition-colors">
+                            Excluir
+                        </button>
+                    </div>
+                </td>
+            </tr>`;
+    }).join('');
+}
+
+// ══════════════════════════════════════════════════
+// RENDER — TOGGLE DE TIPO (formulário)
+// ══════════════════════════════════════════════════
+
+function renderTypeToggle() {
+    const isEntrada = app.formType === 'entrada';
+    const saida  = document.getElementById('typeSaida');
+    const entrada = document.getElementById('typeEntrada');
+    const btn    = document.getElementById('btnSubmit');
+    const title  = document.getElementById('formTitle');
+
+    saida.className  = `type-btn ${!isEntrada ? 'active-saida' : 'inactive'} flex-1 py-2 rounded-lg text-sm font-semibold`;
+    entrada.className = `type-btn ${isEntrada ? 'active-entrada' : 'inactive'} flex-1 py-2 rounded-lg text-sm font-semibold`;
+
+    if (isEntrada) {
+        btn.className = 'w-full py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 active:scale-[0.98] transition-all mt-1';
+        title.textContent = document.getElementById('editId').value ? 'Editar Entrada' : 'Nova Entrada';
+        btn.textContent   = document.getElementById('editId').value ? 'Salvar Alterações' : 'Registrar Entrada';
+    } else {
+        btn.className = 'w-full py-2.5 rounded-xl bg-gray-900 text-white text-sm font-semibold hover:opacity-90 active:scale-[0.98] transition-all mt-1';
+        title.textContent = document.getElementById('editId').value ? 'Editar Saída' : 'Nova Saída';
+        btn.textContent   = document.getElementById('editId').value ? 'Salvar Alterações' : 'Registrar Saída';
+    }
+}
+
+// ══════════════════════════════════════════════════
+// RENDER COMPLETO
+// ══════════════════════════════════════════════════
+
+function renderAll() {
+    renderHeader();
+    renderCards();
+    renderChart();
+    renderCategoryDropdown();
+    renderCategoryTags();
+    renderTable();
+    renderTypeToggle();
+}
+
+// ══════════════════════════════════════════════════
+// CRUD — TRANSAÇÕES
+// ══════════════════════════════════════════════════
+
+function startEdit(id) {
+    const tx = app.transactions.find(t => t.id === id);
+    if (!tx) return;
+
+    // Ajusta formType para o tipo da transação
+    app.formType = tx.type;
+
+    document.getElementById('editId').value      = id;
+    document.getElementById('inpName').value     = tx.name;
+    document.getElementById('inpAmount').value   = tx.amount;
+    document.getElementById('inpDate').value     = tx.date;
+
+    renderTypeToggle();
+    renderCategoryDropdown(tx.category);
+
+    document.getElementById('btnCancelEdit').classList.remove('hidden');
+    document.getElementById('formPanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function cancelEdit() {
+    document.getElementById('editId').value    = '';
+    document.getElementById('inpName').value   = '';
+    document.getElementById('inpAmount').value = '';
+    document.getElementById('inpDate').value   = todayStr();
+    document.getElementById('inpCategory').value = '';
+    document.getElementById('btnCancelEdit').classList.add('hidden');
+    renderTypeToggle();
+}
+
+function showDeleteModal(id) {
+    app.deleteId = id;
+    document.getElementById('deleteModal').classList.remove('hidden');
+}
+
+function closeDeleteModal() {
+    app.deleteId = null;
+    document.getElementById('deleteModal').classList.add('hidden');
+}
+
+function deleteTx(id) {
+    app.transactions = app.transactions.filter(t => t.id !== id);
+    save();
+    renderAll();
+    toast('Lançamento excluído.', 'info');
+}
+
+// ══════════════════════════════════════════════════
+// CRUD — CATEGORIAS
+// ══════════════════════════════════════════════════
+
+function addCategory(name) {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+
+    const isSaida = app.catTab === 'saída';
+    const list    = isSaida ? app.expenseCategories : app.incomeCategories;
+
+    if (list.map(c => c.toLowerCase()).includes(trimmed.toLowerCase())) {
+        toast('Essa categoria já existe.', 'error');
+        return;
+    }
+
+    if (isSaida) app.expenseCategories.push(trimmed);
+    else         app.incomeCategories.push(trimmed);
+
+    save();
+    renderCategoryDropdown();
+    renderCategoryTags();
+    toast(`Categoria "${trimmed}" adicionada.`);
+}
+
+function deleteCategory(name) {
+    const isSaida = app.catTab === 'saída';
+    const inUse   = app.transactions.some(t => t.category === name && t.type === (isSaida ? 'saída' : 'entrada'));
+
+    if (inUse) {
+        toast(`"${name}" está em uso e não pode ser removida.`, 'error');
+        return;
+    }
+
+    if (isSaida) app.expenseCategories = app.expenseCategories.filter(c => c !== name);
+    else         app.incomeCategories  = app.incomeCategories.filter(c => c !== name);
+
+    save();
+    renderCategoryDropdown();
+    renderCategoryTags();
+    renderChart();
+    toast(`Categoria "${name}" removida.`);
+}
+
+// ══════════════════════════════════════════════════
+// EVENT LISTENERS
+// ══════════════════════════════════════════════════
+
+/* Navegação de mês */
+document.getElementById('btnPrevMonth').addEventListener('click', () => {
+    if (app.month === 1) { app.month = 12; app.year--; }
+    else app.month--;
+    renderAll();
+});
+
+document.getElementById('btnNextMonth').addEventListener('click', () => {
+    if (app.month === 12) { app.month = 1; app.year++; }
+    else app.month++;
+    renderAll();
+});
+
+/* Botão mobile */
+document.getElementById('btnOpenForm').addEventListener('click', () => {
+    document.getElementById('formPanel').scrollIntoView({ behavior: 'smooth' });
+});
+
+/* Toggle SAÍDA / ENTRADA */
+document.getElementById('typeSaida').addEventListener('click', () => {
+    app.formType = 'saída';
+    renderTypeToggle();
+    renderCategoryDropdown();
+});
+
+document.getElementById('typeEntrada').addEventListener('click', () => {
+    app.formType = 'entrada';
+    renderTypeToggle();
+    renderCategoryDropdown();
+});
+
+/* Submit do formulário */
+document.getElementById('txForm').addEventListener('submit', e => {
+    e.preventDefault();
+
+    const id       = document.getElementById('editId').value;
+    const name     = document.getElementById('inpName').value.trim();
+    const amount   = parseFloat(document.getElementById('inpAmount').value);
+    const date     = document.getElementById('inpDate').value;
+    const category = document.getElementById('inpCategory').value;
+    const type     = app.formType;
+
+    if (!name)           { toast('Informe a descrição.', 'error'); return; }
+    if (!amount || amount <= 0) { toast('Informe um valor válido.', 'error'); return; }
+    if (!date)           { toast('Informe a data.', 'error'); return; }
+    if (!category)       { toast('Selecione uma categoria.', 'error'); return; }
+
+    if (id) {
+        const tx = app.transactions.find(t => t.id === id);
+        if (tx) Object.assign(tx, { name, amount, date, category, type });
+        toast('Lançamento atualizado.');
+    } else {
+        app.transactions.push({ id: uid(), name, amount, date, category, type });
+        toast(type === 'entrada' ? 'Entrada registrada.' : 'Saída registrada.');
+    }
+
+    save();
+    cancelEdit();
+    renderAll();
+});
+
+/* Cancelar edição */
+document.getElementById('btnCancelEdit').addEventListener('click', cancelEdit);
+
+/* Aba de categorias */
+document.getElementById('catTabSaida').addEventListener('click', () => {
+    app.catTab = 'saída';
+    renderCategoryTags();
+});
+
+document.getElementById('catTabEntrada').addEventListener('click', () => {
+    app.catTab = 'entrada';
+    renderCategoryTags();
+});
+
+/* Adicionar categoria */
+document.getElementById('btnAddCategory').addEventListener('click', () => {
+    const inp = document.getElementById('inpNewCategory');
+    addCategory(inp.value);
+    inp.value = '';
+});
+
+document.getElementById('inpNewCategory').addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        const inp = document.getElementById('inpNewCategory');
+        addCategory(inp.value);
+        inp.value = '';
+    }
+});
+
+/* Modal de exclusão */
+document.getElementById('btnCancelDelete').addEventListener('click', closeDeleteModal);
+document.getElementById('btnConfirmDelete').addEventListener('click', () => {
+    if (app.deleteId) deleteTx(app.deleteId);
+    closeDeleteModal();
+});
+document.getElementById('deleteModal').addEventListener('click', e => {
+    if (e.target === document.getElementById('deleteModal')) closeDeleteModal();
+});
+
+// ══════════════════════════════════════════════════
+// INICIALIZAÇÃO
+// ══════════════════════════════════════════════════
+
+load();
+document.getElementById('inpDate').value = todayStr();
+renderAll();
+</script>
+</body>
+</html>
